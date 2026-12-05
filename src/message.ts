@@ -47,7 +47,9 @@ function release(key: string) {
     saveAnswered();
 }
 
-export type RecentLookup = { time: string, roomId: string, trigger: string, kind: string, reply: string };
+// The last few replies, for the dashboard. Kept minimal: no room IDs, no senders, no quote of anyone's message,
+// no "!wiki" terms, and no reply text for private (🔎) requests. In memory only.
+export type RecentLookup = { time: string, trigger: string, kind: string, private: boolean, reply?: string };
 export const recentLookups: RecentLookup[] = [];
 
 // Reply bodies include the quoted message as "> " lines before the actual reply
@@ -73,10 +75,12 @@ function respond(event, trigger: string, result: LookupResult, { recipient, repl
     const response: { message: string, context: object, recipient?: string, replyTo?: string } = formatResult(result);
     if (recipient) response.recipient = recipient;
     if (replyTo) response.replyTo = replyTo;
-    if (quote && !hubQuoteReplies) response.message = `${quoteLine(quote)}\n${response.message}`;
 
-    recentLookups.unshift({ time: new Date().toISOString(), roomId: event.room_id, trigger, kind: result.kind, reply: response.message });
+    // recorded before the quote line is added, so nobody's message ends up in the list
+    recentLookups.unshift({ time: new Date().toISOString(), trigger, kind: result.kind, private: Boolean(recipient), ...(recipient ? {} : { reply: response.message }) });
     recentLookups.splice(20);
+
+    if (quote && !hubQuoteReplies) response.message = `${quoteLine(quote)}\n${response.message}`;
 
     return response;
 }
@@ -125,14 +129,14 @@ const handleMessage = async (event, botUserId) => {
             const title = listedOptions[Number(text) - 1];
             if (!title) return;
 
-            return respond(event, `reply ${text}`, await explainTitle(title), { replyTo: event.event_id });
+            return respond(event, "numbered reply", await explainTitle(title), { replyTo: event.event_id });
         }
 
         if (!/^!wiki\b/i.test(text)) return;
 
         const term = text.replace(/^!wiki\b/i, "").trim();
         if (term)
-            return respond(event, `!wiki ${term}`, await explainTerm(term), { replyTo: event.event_id });
+            return respond(event, "!wiki term", await explainTerm(term), { replyTo: event.event_id });
 
         // "!wiki" on its own, as a reply to someone's message
         if (prevEvent?.content?.body && prevEvent.sender !== botUserId) {

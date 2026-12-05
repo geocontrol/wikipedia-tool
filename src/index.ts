@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from "uuid";
 import handleEvent, { recentLookups } from "./message";
 import { explainMessage } from "./lookup";
 import { formatResult } from "./format";
+import { requireAdmin, roomRef } from "./auth";
 
 const port = Number(process.env.PORT ?? 5058);
 
@@ -39,13 +40,14 @@ async function start() {
   })
 
   app.post("/", async (req, res) => {
-    const { event, botUserId } = req.body;
-
-    console.log("event received", event)
+    const { event, botUserId } = req.body ?? {};
+    if (typeof event?.type !== "string")
+      return res.status(400).send({ success: false });
 
     const response = await handleEvent(event, botUserId);
 
-    console.log("response", response);
+    // Never log what people wrote, who sent it or what was looked up: only the event type, a hashed room and whether we replied
+    console.log("event", event.type, "room", roomRef(event.room_id), response ? "replied" : "ignored");
 
     res.send({ success: true, response });
   });
@@ -65,12 +67,14 @@ async function start() {
     }
   })
 
-  app.get("/api/recent", async (req, res) => {
+  // Recent replies for the dashboard: needs "Authorization: Bearer <ADMIN_TOKEN>", and is off when ADMIN_TOKEN is unset
+  app.get("/api/recent", requireAdmin, async (req, res) => {
     res.send(recentLookups);
   })
 
   app.listen(port);
   console.log(`Wikipedia tool listening on port ${port}, registered at ${url}`);
+  if (!process.env.ADMIN_TOKEN) console.log("ADMIN_TOKEN is not set, so /api/recent is disabled");
 };
 
 generateRegistrationFile();

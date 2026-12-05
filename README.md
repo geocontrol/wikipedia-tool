@@ -30,6 +30,12 @@ When someone reacts to a message with 📖, the tool finds the most relevant per
 
 The dashboard (`GET /`) has a test bench: type a message and see the reply plus every candidate term, its priority and the article it matched.
 
+It also lists the last 20 replies in chats. That list needs `ADMIN_TOKEN` (enter it on the dashboard) and is switched off when `ADMIN_TOKEN` isn't set. It holds only the time, the kind of trigger and the reply: no room IDs, senders, quotes of anyone's message or `!wiki` terms, and no reply text for private 🔎 requests. It's kept in memory only.
+
+## Privacy
+
+The log records only the event type, a hashed room reference and whether the tool replied. Message text, senders and looked-up terms are never logged (bridged WhatsApp/Signal IDs contain phone numbers), and Wikipedia errors name only the endpoint, not the query.
+
 ## How it picks a term
 
 1. `src/terms.ts` pulls candidate terms out of the message: quoted phrases, runs of capitalised words ("Bank of England", "Friends of the Earth"), names followed by lowercase words ("Overton window"), lowercase phrases ("first past the post") and unusual single words ("gerrymandering"). Each gets a priority: quoted > longer names > shorter names > phrases > single words. Filler words and everyday word forms ("apparently", "snacks") are skipped.

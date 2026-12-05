@@ -1,6 +1,6 @@
 import "./App.css";
 import { useEffect, useState } from "react";
-import { getLookup, getRecent } from "./requests";
+import { getLookup, getRecent, getToken, setToken } from "./requests";
 
 const samples = [
   "Did anyone see what Keir Starmer said about housing last night?",
@@ -10,7 +10,7 @@ const samples = [
 ];
 
 type Candidate = { term: string, prior: number, tier: string, page?: { title: string, disambiguation: boolean } };
-type Recent = { time: string, trigger: string, kind: string, reply: string };
+type Recent = { time: string, trigger: string, kind: string, private: boolean, reply?: string };
 
 export default function App() {
   const [text, setText] = useState(samples[0]);
@@ -18,9 +18,13 @@ export default function App() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
   const [loading, setLoading] = useState(false);
+  const [recentError, setRecentError] = useState("");
+  const [token, setTokenInput] = useState(getToken());
 
   async function loadRecent() {
-    setRecent(await getRecent());
+    const { recent, error } = await getRecent();
+    setRecent(recent ?? []);
+    setRecentError(error ?? "");
   }
 
   useEffect(() => {
@@ -71,12 +75,16 @@ export default function App() {
       )}
 
       <h3>Recent replies in chats</h3>
-      <button onClick={loadRecent}>Refresh</button>
-      {recent.length === 0 && <p>Nothing yet. React 📖 to a message in a group with the tool switched on.</p>}
+      <form onSubmit={(e) => { e.preventDefault(); setToken(token); loadRecent(); }}>
+        <input type="password" placeholder="Admin token" value={token} onChange={(e) => setTokenInput(e.target.value)} />
+        <button type="submit">Refresh</button>
+      </form>
+      {recentError && <p>{recentError}</p>}
+      {!recentError && recent.length === 0 && <p>Nothing yet. React 📖 to a message in a group with the tool switched on.</p>}
       {recent.map(lookup => (
         <div key={lookup.time} className="bubble">
-          <small>{new Date(lookup.time).toLocaleString()} · {lookup.trigger} · {lookup.kind}</small>
-          {"\n" + lookup.reply}
+          <small>{new Date(lookup.time).toLocaleString()} · {lookup.trigger} · {lookup.kind}{lookup.private ? " · private" : ""}</small>
+          {"\n" + (lookup.reply ?? "(private reply, not shown)")}
         </div>
       ))}
     </>
