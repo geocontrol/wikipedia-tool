@@ -21,7 +21,8 @@ async function getJson(url: string) {
     });
 
     if (!response.ok)
-        throw new Error(`Wikipedia request failed (${response.status}): ${url}`);
+        // the URL carries words from people's messages, so only the endpoint goes into the error (and the log)
+        throw new Error(`Wikipedia request failed (${response.status}): ${new URL(url).pathname}`);
 
     return response.json() as Promise<any>;
 }
